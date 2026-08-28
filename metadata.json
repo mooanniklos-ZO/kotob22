@@ -1,0 +1,6 @@
+{
+  "name": "إستكفي مما تزرع",
+  "description": "تطبيق كتاب إستكفي مما تزرع للدكتور مالك الرميمة لتعليم زراعة الخضروات والفواكه المنزلية وطرق الري وحفظ البذور",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
