@@ -1,111 +1,35 @@
-name: Build and Release APK
+name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ main, master ]
-  workflow_dispatch:
-
-permissions:
-  contents: write
+    branches: [ "main" ]
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    - name: Checkout Repository
+      uses: actions/checkout@v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: gradle
 
-      - name: Setup Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
+    - name: Grant Execute Permission for Gradlew
+      run: chmod +x gradlew
 
-      - name: Setup Keystores and Environment
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          # 1. Restore debug.keystore from base64 if needed
-          if [ ! -f "debug.keystore" ] && [ -f "debug.keystore.base64" ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          fi
+    - name: Build Debug APK
+      run: ./gradlew assembleDebug --stacktrace
 
-          # 2. Decode release.keystore from GitHub Secret if provided
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
-            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/release.keystore" >> $GITHUB_ENV
-            echo "Release keystore decoded successfully."
-          fi
-
-          # 3. Create .env file with secrets
-          touch .env
-          if [ -n "$GEMINI_API_KEY" ]; then
-            echo "GEMINI_API_KEY=$GEMINI_API_KEY" >> .env
-          fi
-
-      - name: Build Android APKs with Gradle
-        env:
-          CM_KEYSTORE_PASSWORD: ${{ secrets.CM_KEYSTORE_PASSWORD }}
-          CM_KEY_ALIAS: ${{ secrets.CM_KEY_ALIAS }}
-          CM_KEY_PASSWORD: ${{ secrets.CM_KEY_PASSWORD }}
-          STORE_PASSWORD: ${{ secrets.CM_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.CM_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.CM_KEY_ALIAS }}
-        run: |
-          gradle :app:assembleRelease :app:assembleDebug --no-daemon --stacktrace
-
-      - name: Collect and Rename APK Artifacts
-        run: |
-          mkdir -p output_apks
-          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
-            cp app/build/outputs/apk/release/app-release.apk output_apks/estakfee-release.apk
-          elif [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
-            cp app/build/outputs/apk/release/app-release-unsigned.apk output_apks/estakfee-release-unsigned.apk
-          fi
-          if [ -f "app/build/outputs/apk/debug/app-debug.apk" ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk output_apks/estakfee-debug.apk
-          fi
-          echo "Generated APKs:"
-          ls -la output_apks/
-
-      - name: Upload APKs as GitHub Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: estakfee-app-apks
-          path: output_apks/*
-
-      - name: Publish GitHub Release with APK Downloads
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.TOKEN_KOT22 || secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: "إستكفي مما تزرع - الإصدار v1.0.${{ github.run_number }}"
-          body: |
-            ## 🌿 تطبيق كتاب «إستكفي مما تزرع»
-            **تأليف:** د. مالك عبدالرحمن الرميمة (هاتف: `771134103`)
-            
-            ### ✨ مميزات التطبيق المرفق:
-            - تصفح كامل لجميع صفحات الكتاب الـ 15 ومحتوياتها الزراعية.
-            - قارئ صوتي رقمي ذكي مع التحكم في حجم الخط وحفظ المفضلة.
-            - دليل شامل ومفهرس لـ 55+ نبتة ومحصول مع مواعيد وعمق الغرس والري والحصاد.
-            - مخطط حديقتي المنزلية لمتابعة ري المزروعات في الشرفات والأسطح.
-            - أزرار اتصال وواتساب فورية للتواصل المباشر مع المؤلف.
-            
-            ### 📲 التحميل المباشر:
-            - [تحميل تطبيق الإصدار النهائي (Release APK)](https://github.com/${{ github.repository }}/releases/download/v1.0.${{ github.run_number }}/estakfee-release.apk)
-            - أو حمل الملف المرفق `estakfee-release.apk` من أسفل صفحة الإصدار.
-          files: output_apks/*
-          draft: false
-          prerelease: false
+    - name: Upload APK Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Real-App-APK
+        path: app/build/outputs/apk/debug/app-debug.apk
+        retention-days: 7
